@@ -1,0 +1,119 @@
+// Menu data (stalls, dishes) lives in src/config/koufu.ts, not in the DB.
+// Rows here reference stalls/dishes by slug so the menu can be swapped without a migration.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Order {
+  id         String   @id @default(cuid())
+  code       String // short human-readable number shown on the receipt, e.g. "A27"
+  studentId  String
+  stallSlug  String
+  dishSlug   String
+  portion    String // SMALL | REGULAR | LARGE
+  options    String   @default("[]") // JSON array of option ids
+  priceCents Int
+  // Expected food mass served, after portion + options. Used to turn bin weight into "% left".
+  servedGrams Int
+  status     String   @default("PLACED") // PLACED | SCANNED | MATCHED
+  source     String   @default("LIVE") // LIVE (made in the app) | SEED (generated history)
+  createdAt  DateTime @default(now())
+
+  scan   PlateScan?
+  match  Match?
+  points PointsEntry[]
+
+  @@index([stallSlug, createdAt])
+  @@index([studentId])
+}
+
+model PlateScan {
+  id               String   @id @default(cuid())
+  orderId          String   @unique
+  order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  percentRemaining Float
+  summary          String
+  items            String   @default("[]") // JSON: [{ component, percentRemaining, note }]
+  confidence       String // low | medium | high
+  method           String // AI | DEMO_FALLBACK
+  createdAt        DateTime @default(now())
+}
+
+model BinEvent {
+  id          String   @id @default(cuid())
+  binId       String // e.g. "BIN-03"
+  weightGrams Float
+  detectedAt  DateTime @default(now())
+  match       Match?
+}
+
+model Match {
+  id               String   @id @default(cuid())
+  orderId          String   @unique
+  order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  binEventId       String   @unique
+  binEvent         BinEvent @relation(fields: [binEventId], references: [id], onDelete: Cascade)
+  photoPercent     Float
+  binPercent       Float
+  wasteGrams       Float
+  // verified = photo estimate and bin weight agree within tolerance. Only verified matches earn points.
+  verified         Boolean
+  discrepancy      Float // absolute difference in percentage points
+  createdAt        DateTime @default(now())
+  wasteItems       WasteItem[]
+}
+
+// Per-component breakdown of what ended up in the bin (plate waste).
+model WasteItem {
+  id        String   @id @default(cuid())
+  matchId   String
+  match     Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  stallSlug String
+  dishSlug  String
+  component String // rice | protein | vegetables | noodles | soup | other
+  grams     Float
+  createdAt DateTime
+
+  @@index([stallSlug, createdAt])
+}
+
+// Kitchen-side waste: food prepared but never sold (end-of-day leftovers).
+model UnsoldLog {
+  id        String   @id @default(cuid())
+  stallSlug String
+  component String
+  grams     Float
+  date      DateTime
+
+  @@index([stallSlug, date])
+}
+
+model PointsEntry {
+  id        String   @id @default(cuid())
+  studentId String
+  orderId   String?
+  order     Order?   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  type      String // SCAN | FIT_BONUS
+  points    Int
+  createdAt DateTime @default(now())
+
+  @@index([studentId, createdAt])
+}
+
+// A vendor's portion adjustment, drawn as a marker on the trend chart.
+model PortionChange {
+  id          String   @id @default(cuid())
+  stallSlug   String
+  dishSlug    String
+  component   String
+  beforeGrams Int
+  afterGrams  Int
+  changedAt   DateTime
+  note        String
+}
