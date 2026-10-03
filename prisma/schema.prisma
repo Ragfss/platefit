@@ -99,8 +99,9 @@ model PointsEntry {
   studentId String
   orderId   String?
   order     Order?   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  type      String // SCAN | FIT_BONUS
+  type      String // SCAN | FIT_BONUS | REDEEM (negative points)
   points    Int
+  rewardId  String? // REDEEM only: id from REWARDS in src/config/koufu.ts
   createdAt DateTime @default(now())
 
   @@index([studentId, createdAt])

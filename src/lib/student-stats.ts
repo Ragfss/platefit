@@ -65,6 +65,7 @@ export async function getStudentPoints(studentId = DEMO_STUDENT.id) {
   return {
     balance: entries.reduce((s, e) => s + e.points, 0),
     scanPts: sum("SCAN"),
+    redeemedPts: -sum("REDEEM"),
     fitPts: sum("FIT_BONUS"),
     fitCount: entries.filter((e) => e.type === "FIT_BONUS").length,
     verifiedCount: verified.length,
