@@ -13,7 +13,7 @@ export default async function BinPage({ params }: PageProps<"/orders/[id]/bin">)
     include: { scan: true, match: { include: { binEvent: true } }, points: true },
   });
   if (!order) notFound();
-  if (!order.scan) redirect(`/orders/${id}/photo`);
+  if (!order.scan) redirect(`/scan?order=${id}`);
 
   const existing: MatchResult | null = order.match
     ? {

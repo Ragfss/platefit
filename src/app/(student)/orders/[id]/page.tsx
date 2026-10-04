@@ -3,8 +3,10 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Camera, CheckCircle2, Clock } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { CancelOrderButton } from "@/components/student/cancel-order";
 import { OrderSteps } from "@/components/student/order-steps";
 import { PrepStatus } from "@/components/student/prep-status";
+import { getFoodCourt } from "@/config/food-courts";
 import { PORTIONS, formatPrice, getDish, getStall, type Portion } from "@/config/koufu";
 import { prisma } from "@/lib/db";
 import { parseOptions } from "@/lib/orders";
@@ -26,7 +28,7 @@ export default async function OrderConfirmation({ params }: PageProps<"/orders/[
       ? { href: `/orders/${id}/bin`, label: "View result" }
       : order.status === "SCANNED"
         ? { href: `/orders/${id}/bin`, label: "Continue to bin" }
-        : { href: `/orders/${id}/photo`, label: "I've finished — scan my plate" };
+        : { href: `/scan?order=${id}`, label: "I've finished — scan my plate" };
 
   return (
     <div className="flex flex-1 flex-col">
@@ -36,18 +38,20 @@ export default async function OrderConfirmation({ params }: PageProps<"/orders/[
           <span className="grid size-16 place-items-center rounded-full bg-emerald-100 text-emerald-600 animate-in zoom-in-50 duration-500">
             <CheckCircle2 className="size-9" />
           </span>
-          <h1 className="mt-3 font-heading text-xl font-extrabold">Order placed!</h1>
-          <p className="text-sm text-muted-foreground">Show this number at the counter</p>
-          <p className="mt-2 font-heading text-5xl font-black tracking-tight text-primary tabular">#{order.code}</p>
+          <h1 className="mt-3 text-title">Order placed!</h1>
+          <p className="text-body text-muted-foreground">Show this number at the counter</p>
+          <p className="mt-2 font-numeric text-display text-primary">#{order.code}</p>
         </section>
 
         <PrepStatus placedAt={order.createdAt.toISOString()} />
 
-        <section className="rounded-2xl bg-card ring-1 ring-foreground/8">
+        <section className="surface">
           <div className="flex items-center justify-between border-b px-4 py-3">
             <div>
               <p className="font-bold">{stall.name}</p>
-              <p className="text-xs text-muted-foreground">Koufu @ NTU · {stall.unit}</p>
+              <p className="text-xs text-muted-foreground">
+                {getFoodCourt(stall.foodCourtId)?.name} · {stall.unit}
+              </p>
             </div>
             <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
               <Clock className="size-3.5" /> {time}
@@ -74,12 +78,13 @@ export default async function OrderConfirmation({ params }: PageProps<"/orders/[
 
         <div className="mt-auto flex flex-col gap-2 pt-2">
           {order.status === "PLACED" && (
-            <p className="text-center text-xs text-muted-foreground">Demo: tap below once you&apos;ve “finished” your meal.</p>
+            <p className="text-center text-caption text-muted-foreground">Demo: tap below once you&apos;ve “finished” your meal.</p>
           )}
           <Link href={next.href} className={cn(buttonVariants({ size: "xl" }), "w-full")}>
             {order.status === "PLACED" && <Camera />}
             {next.label}
           </Link>
+          {order.status === "PLACED" && order.source === "LIVE" && <CancelOrderButton orderId={id} code={order.code} />}
         </div>
       </div>
     </div>
