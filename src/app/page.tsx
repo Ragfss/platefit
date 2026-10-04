@@ -32,7 +32,7 @@ export default function Home() {
             </p>
             <div className="mt-8 grid gap-3 sm:grid-cols-2">
               <Link
-                href="/order"
+                href="/map"
                 className="group flex items-center justify-between rounded-2xl bg-white p-4 text-emerald-900 shadow-lg transition hover:-translate-y-0.5"
               >
                 <span className="flex items-center gap-3">
@@ -41,7 +41,7 @@ export default function Home() {
                   </span>
                   <span>
                     <span className="block font-bold">Student app</span>
-                    <span className="block text-sm text-emerald-800/70">Order → scan → points</span>
+                    <span className="block text-sm text-emerald-800/70">Map → order → scan → rewards</span>
                   </span>
                 </span>
                 <ArrowRight className="size-5 transition group-hover:translate-x-0.5" />

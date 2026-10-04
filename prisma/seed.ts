@@ -12,7 +12,7 @@ import {
   BINS,
   COMPONENTS,
   DEMO_STUDENT,
-  STALLS,
+  VENDOR_STALLS,
   dishPrice,
   servedComponents,
   type Component,
@@ -153,7 +153,7 @@ async function main() {
     // Gentle campus-wide improvement as PlateFit adoption grows.
     const adoption = 1 - 0.12 * (day / SEED_CONFIG.days);
 
-    for (const stall of STALLS) {
+    for (const stall of VENDOR_STALLS) {
       const base = SEED_CONFIG.ordersPerWeekday[stall.slug] ?? 50;
       const count = Math.round(base * (weekend ? 0.4 : 1) * (0.85 + rng() * 0.3));
       const afterChange = stall.slug === pc.stallSlug && day >= pc.day;
@@ -309,7 +309,7 @@ async function main() {
   await chunk(points, (d) => prisma.pointsEntry.createMany({ data: d as any }));
   /* eslint-enable @typescript-eslint/no-explicit-any */
 
-  const changedStall = STALLS.find((s) => s.slug === pc.stallSlug);
+  const changedStall = VENDOR_STALLS.find((s) => s.slug === pc.stallSlug);
   const refDish = changedStall?.dishes[0];
   if (changedStall && refDish) {
     const before = Math.round(servedComponents(refDish, "REGULAR", [])[pc.component] ?? 0);

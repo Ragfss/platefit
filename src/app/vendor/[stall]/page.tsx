@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 export default async function StallDashboard({ params }: PageProps<"/vendor/[stall]">) {
   const { stall: slug } = await params;
-  if (!getStall(slug)) notFound();
+  if (getStall(slug)?.foodCourtId !== "koufu-ntu") notFound(); // vendor dashboard covers Koufu only
   await connection();
   const s = await getVendorStats(slug);
   const { current: cur, previous: prev } = s.kpis;

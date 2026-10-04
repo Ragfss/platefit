@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { STALLS } from "@/config/koufu";
+import { VENDOR_STALLS } from "@/config/koufu";
 import { cn } from "@/lib/utils";
 
 export function StallTabs() {
   const pathname = usePathname();
-  const items = [{ href: "/vendor", label: "All stalls", emoji: "🏬" }, ...STALLS.map((s) => ({ href: `/vendor/${s.slug}`, label: s.name, emoji: s.emoji }))];
+  const items = [{ href: "/vendor", label: "All stalls", emoji: "🏬" }, ...VENDOR_STALLS.map((s) => ({ href: `/vendor/${s.slug}`, label: s.name, emoji: s.emoji }))];
   return (
     <nav className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
       <ul className="flex w-max gap-1.5">

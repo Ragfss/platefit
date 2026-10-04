@@ -74,6 +74,8 @@ export type Dish = {
 
 export type Stall = {
   slug: string;
+  /** Canteen this stall belongs to — an id from src/config/food-courts.ts. */
+  foodCourtId: string;
   name: string;
   unit: string; // stall unit number shown in the UI
   tagline: string;
@@ -91,7 +93,10 @@ const LESS_SAUCE: DishOption = { id: "less-sauce", label: "Less sauce", componen
 const LESS_ICE: DishOption = { id: "less-ice", label: "Less ice" };
 const LESS_SWEET: DishOption = { id: "less-sweet", label: "Less sweet" };
 
-export const STALLS: Stall[] = [
+type StallDef = Omit<Stall, "foodCourtId">;
+
+/** Koufu @ NTU — the food court with seeded history and the vendor dashboard. */
+const KOUFU_STALLS: StallDef[] = [
   {
     slug: "chinese-economy-rice",
     name: "Chinese Economy Rice",
@@ -299,6 +304,211 @@ export const STALLS: Stall[] = [
   },
 ];
 
+/** Sample menus so every canteen on the map can be ordered from. No seeded history or vendor dashboard yet. */
+const NORTH_SPINE_STALLS: StallDef[] = [
+  {
+    slug: "japanese-bento",
+    name: "Japanese Bento",
+    unit: "NS-05",
+    tagline: "Teriyaki, katsu and donburi",
+    emoji: "🍱",
+    gradient: "from-red-400 to-rose-600",
+    dishes: [
+      {
+        slug: "teriyaki-chicken-bento",
+        name: "Teriyaki Chicken Bento",
+        description: "Grilled teriyaki chicken, Japanese rice, salad and miso soup.",
+        priceCents: 590,
+        emoji: "🍱",
+        regularGrams: 500,
+        composition: { rice: 0.45, protein: 0.3, vegetables: 0.12, soup: 0.13 },
+        options: [LESS_RICE, NO_SOUP],
+        popular: true,
+      },
+      {
+        slug: "katsu-curry-rice",
+        name: "Katsu Curry Rice",
+        description: "Crispy pork cutlet over rice with Japanese curry.",
+        priceCents: 620,
+        emoji: "🍛",
+        regularGrams: 540,
+        composition: { rice: 0.45, protein: 0.28, soup: 0.22, vegetables: 0.05 },
+        options: [LESS_RICE, LESS_SAUCE],
+      },
+      {
+        slug: "salmon-don",
+        name: "Salmon Don",
+        description: "Seared salmon on rice with tamago and pickles.",
+        priceCents: 780,
+        emoji: "🐟",
+        regularGrams: 420,
+        composition: { rice: 0.55, protein: 0.33, vegetables: 0.12 },
+        options: [LESS_RICE],
+      },
+    ],
+  },
+  {
+    slug: "indian-cuisine",
+    name: "Indian Cuisine",
+    unit: "NS-09",
+    tagline: "Briyani, prata and thali sets",
+    emoji: "🍛",
+    gradient: "from-orange-400 to-amber-600",
+    dishes: [
+      {
+        slug: "chicken-briyani",
+        name: "Chicken Briyani",
+        description: "Spiced basmati rice with chicken drumstick, dalcha and achar.",
+        priceCents: 600,
+        emoji: "🍗",
+        regularGrams: 560,
+        composition: { rice: 0.55, protein: 0.28, soup: 0.1, vegetables: 0.07 },
+        options: [LESS_RICE, LESS_SAUCE],
+        popular: true,
+      },
+      {
+        slug: "prata-set",
+        name: "Prata Set",
+        description: "Two plain prata with fish curry.",
+        priceCents: 350,
+        emoji: "🫓",
+        regularGrams: 320,
+        composition: { other: 0.7, soup: 0.3 },
+        options: [LESS_SAUCE],
+      },
+      {
+        slug: "vegetarian-thali",
+        name: "Vegetarian Thali",
+        description: "Rice with three vegetable curries, dhal and papadum.",
+        priceCents: 500,
+        emoji: "🥘",
+        regularGrams: 520,
+        composition: { rice: 0.45, vegetables: 0.35, soup: 0.15, other: 0.05 },
+        options: [LESS_RICE],
+      },
+    ],
+  },
+  {
+    slug: "yong-tau-foo",
+    name: "Yong Tau Foo",
+    unit: "NS-12",
+    tagline: "Pick-your-own tofu and vegetables",
+    emoji: "🥬",
+    gradient: "from-lime-400 to-green-600",
+    dishes: [
+      {
+        slug: "ytf-soup",
+        name: "Yong Tau Foo Soup",
+        description: "Six pieces with bee hoon in clear anchovy soup.",
+        priceCents: 480,
+        emoji: "🍲",
+        regularGrams: 560,
+        composition: { noodles: 0.25, protein: 0.2, vegetables: 0.2, soup: 0.35 },
+        options: [LESS_NOODLES],
+        popular: true,
+      },
+      {
+        slug: "ytf-dry",
+        name: "Dry Yong Tau Foo",
+        description: "Six pieces with yellow noodles in sweet sauce.",
+        priceCents: 480,
+        emoji: "🥢",
+        regularGrams: 440,
+        composition: { noodles: 0.4, protein: 0.25, vegetables: 0.25, soup: 0.1 },
+        options: [LESS_NOODLES, LESS_SAUCE],
+      },
+    ],
+  },
+];
+
+const PIONEER_STALLS: StallDef[] = [
+  {
+    slug: "nasi-lemak",
+    name: "Nasi Lemak",
+    unit: "P-02",
+    tagline: "Coconut rice with sambal",
+    emoji: "🍚",
+    gradient: "from-emerald-400 to-teal-600",
+    dishes: [
+      {
+        slug: "chicken-wing-nasi-lemak",
+        name: "Chicken Wing Nasi Lemak",
+        description: "Coconut rice, fried chicken wing, egg, ikan bilis and sambal.",
+        priceCents: 450,
+        emoji: "🍗",
+        regularGrams: 460,
+        composition: { rice: 0.5, protein: 0.3, vegetables: 0.05, other: 0.15 },
+        options: [LESS_RICE],
+        popular: true,
+      },
+      {
+        slug: "otah-nasi-lemak",
+        name: "Otah Nasi Lemak",
+        description: "Coconut rice with grilled otah, egg and sambal.",
+        priceCents: 400,
+        emoji: "🍚",
+        regularGrams: 420,
+        composition: { rice: 0.55, protein: 0.25, other: 0.2 },
+        options: [LESS_RICE],
+      },
+    ],
+  },
+  {
+    slug: "korean-kitchen",
+    name: "Korean Kitchen",
+    unit: "P-06",
+    tagline: "Bibimbap, kimchi and stews",
+    emoji: "🍲",
+    gradient: "from-fuchsia-400 to-pink-600",
+    dishes: [
+      {
+        slug: "bibimbap",
+        name: "Bibimbap",
+        description: "Rice with seasoned vegetables, beef, egg and gochujang.",
+        priceCents: 650,
+        emoji: "🥗",
+        regularGrams: 520,
+        composition: { rice: 0.45, vegetables: 0.3, protein: 0.2, soup: 0.05 },
+        options: [LESS_RICE],
+        popular: true,
+      },
+      {
+        slug: "kimchi-fried-rice",
+        name: "Kimchi Fried Rice",
+        description: "Fried rice with kimchi, pork belly and a fried egg.",
+        priceCents: 600,
+        emoji: "🍳",
+        regularGrams: 480,
+        composition: { rice: 0.6, protein: 0.25, vegetables: 0.15 },
+        options: [LESS_RICE],
+      },
+      {
+        slug: "kimchi-stew",
+        name: "Kimchi Stew Set",
+        description: "Spicy kimchi stew with tofu and pork, served with rice.",
+        priceCents: 680,
+        emoji: "🍲",
+        regularGrams: 600,
+        composition: { rice: 0.35, soup: 0.4, protein: 0.15, vegetables: 0.1 },
+        options: [LESS_RICE],
+      },
+    ],
+  },
+];
+
+export const STALLS: Stall[] = [
+  ...KOUFU_STALLS.map((s) => ({ ...s, foodCourtId: "koufu-ntu" })),
+  ...NORTH_SPINE_STALLS.map((s) => ({ ...s, foodCourtId: "north-spine" })),
+  ...PIONEER_STALLS.map((s) => ({ ...s, foodCourtId: "pioneer" })),
+];
+
+export function stallsAt(foodCourtId: string) {
+  return STALLS.filter((s) => s.foodCourtId === foodCourtId);
+}
+
+/** Stalls in the vendor dashboard and seeded history (Koufu only). */
+export const VENDOR_STALLS = stallsAt("koufu-ntu");
+
 /** Smart bins at the tray-return points (simulated). */
 export const BINS = [
   { id: "BIN-01", label: "Tray return A" },
@@ -318,7 +528,61 @@ export const POINTS_RULES = {
   verifyTolerancePercent: 15,
 };
 
-export const DEMO_STUDENT = { id: "demo-student", name: "Alex Tan", matric: "U2412345A" };
+/** Single demo account; the display name comes from onboarding (see src/lib/profile.ts). */
+export const DEMO_STUDENT = { id: "demo-student" };
+
+export type Reward = {
+  id: string;
+  title: string;
+  stallSlug: string;
+  cost: number;
+  emoji: string;
+  detail: string;
+};
+
+/** Rewards redeemable with points. Redemption is simulated: it deducts points and shows a voucher code. */
+export const REWARDS: Reward[] = [
+  {
+    id: "free-drink",
+    title: "Free drink",
+    stallSlug: "drinks-desserts",
+    cost: 60,
+    emoji: "🧋",
+    detail: "Any drink up to S$2.00 at Drinks & Desserts",
+  },
+  {
+    id: "extra-veg",
+    title: "Free extra vegetable",
+    stallSlug: "chinese-economy-rice",
+    cost: 40,
+    emoji: "🥬",
+    detail: "Add one vegetable dish at Chinese Economy Rice",
+  },
+  {
+    id: "dollar-off-rice",
+    title: "S$1 off",
+    stallSlug: "chinese-economy-rice",
+    cost: 80,
+    emoji: "🍛",
+    detail: "S$1 off any plate at Chinese Economy Rice",
+  },
+  {
+    id: "dessert",
+    title: "Free dessert",
+    stallSlug: "drinks-desserts",
+    cost: 100,
+    emoji: "🍧",
+    detail: "Ice Kachang or Tau Huay at Drinks & Desserts",
+  },
+  {
+    id: "two-off-western",
+    title: "S$2 off",
+    stallSlug: "western-grill",
+    cost: 150,
+    emoji: "🍽️",
+    detail: "S$2 off any main at Western Grill",
+  },
+];
 
 export function getStall(slug: string) {
   return STALLS.find((s) => s.slug === slug);

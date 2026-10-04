@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { ArrowDownRight, ArrowUpRight, ChevronRight } from "lucide-react";
-import { STALLS } from "@/config/koufu";
+import { VENDOR_STALLS } from "@/config/koufu";
 import { getStallOverview } from "@/lib/vendor-stats";
 
 export default async function VendorOverview() {
@@ -19,7 +19,7 @@ export default async function VendorOverview() {
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {STALLS.map((s) => {
+        {VENDOR_STALLS.map((s) => {
           const o = overview[s.slug];
           const down = (o?.deltaPct ?? 0) < 0;
           return (
