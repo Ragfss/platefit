@@ -207,11 +207,12 @@ function ResultView({ result }: { result: MatchResult }) {
       </p>
 
       {result.verified ? (
-        <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-500 to-green-700 p-4 text-white shadow-lg shadow-emerald-700/20">
+        <section className="relative overflow-hidden rounded-[var(--radius-card)] bg-gradient-to-br from-emerald-600 to-green-800 p-4 text-white shadow-[var(--shadow-raised)] animate-in fade-in slide-in-from-bottom-4 duration-500">
+          <Burst />
           <p className="flex items-center gap-1.5 text-sm font-semibold opacity-90">
             <Sparkles className="size-4 fill-amber-300 text-amber-300" /> Points earned
           </p>
-          <p className="font-heading text-4xl font-black tabular">+{total}</p>
+          <PointsCountUp value={total} />
           <ul className="mt-2 space-y-1 text-sm">
             {result.points.map((p) => (
               <li key={p.type} className="flex justify-between">
@@ -245,11 +246,56 @@ function ResultView({ result }: { result: MatchResult }) {
   );
 }
 
+/** Counts up to the points total so the reward lands as a moment, not just a number. */
+function PointsCountUp({ value }: { value: number }) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const t = setTimeout(() => setShown(value), 0);
+      return () => clearTimeout(t);
+    }
+    let raf = 0;
+    let start: number | null = null;
+    const tick = (t: number) => {
+      start ??= t;
+      const p = Math.min(1, (t - start - 300) / 900);
+      setShown(Math.round(value * (p <= 0 ? 0 : 1 - Math.pow(1 - p, 3))));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return (
+    <p className="font-numeric text-display" aria-label={`${value} points earned`}>
+      +{shown}
+    </p>
+  );
+}
+
+const BURST = Array.from({ length: 12 }, (_, i) => {
+  const a = (i / 12) * Math.PI * 2;
+  return { dx: `${Math.cos(a) * 90}px`, dy: `${Math.sin(a) * 60}px`, delay: `${0.25 + (i % 3) * 0.06}s` };
+});
+
+function Burst() {
+  return (
+    <span className="pointer-events-none absolute top-10 left-16" aria-hidden>
+      {BURST.map((b, i) => (
+        <span
+          key={i}
+          className="pf-burst absolute size-2 rounded-full bg-amber-300"
+          style={{ "--dx": b.dx, "--dy": b.dy, animationDelay: b.delay } as React.CSSProperties}
+        />
+      ))}
+    </span>
+  );
+}
+
 function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="rounded-2xl bg-card p-3.5 ring-1 ring-foreground/8">
+    <div className="surface p-3.5">
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className="font-heading text-2xl font-extrabold tabular">{value}</p>
+      <p className="font-numeric text-stat">{value}</p>
       <p className="text-xs text-muted-foreground">{sub}</p>
     </div>
   );

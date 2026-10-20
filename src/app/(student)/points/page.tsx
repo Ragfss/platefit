@@ -1,21 +1,28 @@
+import type { Metadata } from "next";
+import Link from "next/link";
 import { connection } from "next/server";
-import { BadgeCheck, Leaf, Scale, ScanLine, ShieldAlert, Sparkles, Target, Users } from "lucide-react";
+import { ArrowRight, BadgeCheck, Camera, Gift, Leaf, Scale, ScanLine, ShieldAlert, Sparkles, Target, Users } from "lucide-react";
 import { ResetDemoButton } from "@/components/student/reset-demo";
-import { DEMO_STUDENT, POINTS_RULES, getDish, getStall } from "@/config/koufu";
+import { buttonVariants } from "@/components/ui/button";
+import { POINTS_RULES, getDish, getStall } from "@/config/koufu";
+import { getProfile } from "@/lib/profile";
 import { getStudentPoints } from "@/lib/student-stats";
+import { cn } from "@/lib/utils";
+
+export const metadata: Metadata = { title: "Points · PlateFit" };
 
 export default async function PointsPage() {
   await connection();
-  const p = await getStudentPoints();
+  const [p, profile] = await Promise.all([getStudentPoints(), getProfile()]);
   const { balance, scanPts, fitPts, fitCount, campusAvg, savedGrams } = p;
 
   return (
-    <div className="flex flex-col gap-4 px-4 py-5">
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-500 via-green-600 to-teal-700 p-5 text-white shadow-xl shadow-emerald-700/20">
-        <Leaf className="absolute -right-6 -bottom-8 size-40 rotate-12 text-white/10" />
-        <p className="text-sm font-medium opacity-90">{DEMO_STUDENT.name} · PlateFit points</p>
-        <p className="mt-1 flex items-center gap-2 font-heading text-5xl font-black tabular">
-          <Sparkles className="size-8 fill-amber-300 text-amber-300" />
+    <div className="flex flex-col gap-4 px-4 py-6">
+      <section className="relative overflow-hidden rounded-[var(--radius-card)] bg-gradient-to-br from-emerald-600 via-green-700 to-teal-800 p-5 text-white shadow-[var(--shadow-raised)]">
+        <Leaf className="absolute -right-6 -bottom-8 size-40 rotate-12 text-white/10" aria-hidden />
+        <p className="text-body font-medium opacity-90">{profile.name} · PlateFit points</p>
+        <p className="mt-1 flex items-center gap-2 font-numeric text-display">
+          <Sparkles className="size-8 fill-amber-300 text-amber-300" aria-hidden />
           {balance}
         </p>
         <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
@@ -28,6 +35,16 @@ export default async function PointsPage() {
             <p className="text-lg font-bold tabular">{fitPts}</p>
           </div>
         </div>
+        <Link
+          href="/rewards"
+          className="relative mt-3 flex min-h-11 items-center justify-between rounded-xl bg-white px-3 text-body font-semibold text-emerald-900"
+        >
+          <span className="flex items-center gap-2">
+            <Gift className="size-4" aria-hidden />
+            {p.redeemedPts > 0 ? `${p.redeemedPts} pts redeemed · see rewards` : "Spend points on rewards"}
+          </span>
+          <ArrowRight className="size-4" aria-hidden />
+        </Link>
       </section>
 
       <section className="grid grid-cols-3 gap-2">
@@ -39,21 +56,21 @@ export default async function PointsPage() {
         Food saved = how much less you left than the average Koufu plate ({Math.round(campusAvg)}% left).
       </p>
 
-      <section className="rounded-2xl bg-card p-4 ring-1 ring-foreground/8">
-        <h2 className="flex items-center gap-2 font-bold">
+      <section className="surface p-4">
+        <h2 className="flex items-center gap-2 text-subtitle">
           <Users className="size-4 text-primary" /> Koufu this week
         </h2>
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
           <div>
-            <p className="font-heading text-xl font-extrabold tabular">{p.week.scans.toLocaleString()}</p>
+            <p className="font-numeric text-stat">{p.week.scans.toLocaleString()}</p>
             <p className="text-xs text-muted-foreground">plates scanned</p>
           </div>
           <div>
-            <p className="font-heading text-xl font-extrabold tabular">{Math.round(p.week.fitRate)}%</p>
+            <p className="font-numeric text-stat">{Math.round(p.week.fitRate)}%</p>
             <p className="text-xs text-muted-foreground">fit plates</p>
           </div>
           <div>
-            <p className="font-heading text-xl font-extrabold tabular text-emerald-700">
+            <p className="font-numeric text-stat text-emerald-700">
               {p.week.downPct > 0 ? `−${p.week.downPct}%` : "—"}
             </p>
             <p className="text-xs text-muted-foreground">waste per plate vs launch</p>
@@ -61,10 +78,22 @@ export default async function PointsPage() {
         </div>
       </section>
 
-      <section className="rounded-2xl bg-card ring-1 ring-foreground/8">
-        <h2 className="border-b px-4 py-3 font-bold">Recent scans</h2>
+      <section className="surface">
+        <h2 className="border-b px-4 py-3 text-subtitle">Recent scans</h2>
         {!p.hasHistory ? (
-          <p className="px-4 py-6 text-center text-sm text-muted-foreground">No scans yet. Order a meal to start earning!</p>
+          <div className="flex flex-col items-center gap-2 px-6 py-8 text-center">
+            <span className="grid size-14 place-items-center rounded-2xl bg-secondary text-primary">
+              <Camera className="size-7" aria-hidden />
+            </span>
+            <p className="mt-1 text-subtitle">No scans yet</p>
+            <p className="text-body text-muted-foreground">
+              Order a meal, snap your plate when you&apos;re done and tap the bin — your first scan earns at least{" "}
+              {POINTS_RULES.scanPoints} points.
+            </p>
+            <Link href="/map" className={cn(buttonVariants({ size: "lg" }), "mt-2")}>
+              Find a food court <ArrowRight />
+            </Link>
+          </div>
         ) : (
           <ul className="divide-y">
             {p.history.map((o) => {
@@ -86,13 +115,13 @@ export default async function PointsPage() {
                     {o.match!.verified ? (
                       <>
                         <p className="font-bold text-primary tabular">+{pts}</p>
-                        <p className="flex items-center justify-end gap-0.5 text-[11px] text-muted-foreground">
-                          {fit ? <><Target className="size-3" /> Fit bonus</> : <><BadgeCheck className="size-3" /> Verified</>}
+                        <p className="flex items-center justify-end gap-0.5 text-caption text-muted-foreground">
+                          {fit ? <><Target className="size-3.5" aria-hidden /> Fit bonus</> : <><BadgeCheck className="size-3.5" aria-hidden /> Verified</>}
                         </p>
                       </>
                     ) : (
-                      <p className="flex items-center gap-1 text-xs font-medium text-amber-700">
-                        <ShieldAlert className="size-3.5" /> Unverified
+                      <p className="flex items-center gap-1 text-caption font-semibold text-amber-800">
+                        <ShieldAlert className="size-3.5" aria-hidden /> Unverified
                       </p>
                     )}
                   </div>
@@ -103,8 +132,8 @@ export default async function PointsPage() {
         )}
       </section>
 
-      <section className="rounded-2xl border border-dashed p-4">
-        <h2 className="font-bold">How points work</h2>
+      <section className="rounded-[var(--radius-card)] border border-dashed p-4">
+        <h2 className="text-subtitle">How points work</h2>
         <ul className="mt-2 space-y-2 text-sm">
           <li className="flex gap-2.5">
             <ScanLine className="mt-0.5 size-4 shrink-0 text-primary" />
@@ -136,10 +165,10 @@ export default async function PointsPage() {
 
 function MiniStat({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: string }) {
   return (
-    <div className="rounded-2xl bg-card p-3 ring-1 ring-foreground/8">
-      <Icon className="size-4 text-primary" />
-      <p className="mt-1.5 font-heading text-lg font-extrabold leading-tight tabular">{value}</p>
-      <p className="text-[11px] text-muted-foreground">{label}</p>
+    <div className="surface p-3">
+      <Icon className="size-4 text-primary" aria-hidden />
+      <p className="mt-1.5 font-numeric text-stat">{value}</p>
+      <p className="text-caption text-muted-foreground">{label}</p>
     </div>
   );
 }
