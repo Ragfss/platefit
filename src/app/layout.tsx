@@ -12,10 +12,12 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#15803d",
+  themeColor: "#f2f4f3",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  // Android Chrome shrinks the layout when the keyboard opens, so bottom actions stay visible.
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
