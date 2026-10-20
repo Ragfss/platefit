@@ -2,12 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Loader2, RefreshCw, RotateCcw, ScanLine, Sparkles, WifiOff } from "lucide-react";
+import { ArrowRight, Check, Loader2, Nfc, RefreshCw, RotateCcw, ScanLine, Sparkles, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { COMPONENT_LABELS, type Component } from "@/config/koufu";
+import { COMPONENT_LABELS, POINTS_RULES, type Component } from "@/config/koufu";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 import { CameraCapture, type CapturedPhoto } from "./camera-capture";
+import { ConfirmDialog } from "./confirm-dialog";
+import { QuickMealPicker, type PickerCanteen } from "./quick-meal-picker";
 
 type Item = { component: Component; percentRemaining: number; note?: string };
 export type ScanResult = {
@@ -21,6 +24,7 @@ type ErrorState = { code: string; message: string };
 
 type State =
   | { step: "capture" }
+  | { step: "pick"; photo: CapturedPhoto }
   | { step: "analyzing"; photo: CapturedPhoto }
   | { step: "error"; photo: CapturedPhoto; error: ErrorState }
   | { step: "result"; photo?: CapturedPhoto; result: ScanResult };
@@ -28,21 +32,59 @@ type State =
 const CLIENT_TIMEOUT_MS = 55_000;
 const OFFLINE_CODES = new Set(["NO_API_KEY", "TIMEOUT", "UPSTREAM", "RATE_LIMITED", "NETWORK", "BAD_OUTPUT"]);
 
-export function PhotoFlow({ orderId, existing }: { orderId: string; existing: ScanResult | null }) {
+/**
+ * Snap → (pick the meal, if there's no order yet) → AI analysis → result.
+ * Without an `orderId` the camera still opens straight away; the meal is asked for after the photo.
+ */
+export function PhotoFlow({
+  orderId: initialOrderId,
+  existing,
+  canteens,
+}: {
+  orderId: string | null;
+  existing: ScanResult | null;
+  canteens?: PickerCanteen[];
+}) {
   const router = useRouter();
+  const [orderId, setOrderId] = useState(initialOrderId);
   const [state, setState] = useState<State>(existing ? { step: "result", result: existing } : { step: "capture" });
   const [fallbackOpen, setFallbackOpen] = useState(false);
+  const [retakeOpen, setRetakeOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  async function analyze(photo: CapturedPhoto) {
+  function onCapture(photo: CapturedPhoto) {
+    if (orderId) analyze(photo, orderId);
+    else setState({ step: "pick", photo });
+  }
+
+  async function pickMeal(photo: CapturedPhoto, stallSlug: string, dishSlug: string) {
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stallSlug, dishSlug, portion: "REGULAR", options: [] }),
+      });
+      if (!res.ok) throw new Error();
+      const { id } = await res.json();
+      setOrderId(id);
+      // Point the URL at the new order without remounting, so the photo stays on screen.
+      window.history.replaceState(null, "", `/scan?order=${id}`);
+      analyze(photo, id, { refresh: false });
+    } catch {
+      toast.error("Couldn't save your meal. Please try again.");
+    }
+  }
+
+  async function analyze(photo: CapturedPhoto, id = orderId, { refresh = true } = {}) {
+    if (!id) return setState({ step: "pick", photo });
     setState({ step: "analyzing", photo });
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     const timer = setTimeout(() => ctrl.abort("timeout"), CLIENT_TIMEOUT_MS);
     try {
-      const res = await fetch(`/api/orders/${orderId}/analyze`, {
+      const res = await fetch(`/api/orders/${id}/analyze`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ imageBase64: photo.base64, mediaType: photo.mediaType }),
@@ -58,7 +100,7 @@ export function PhotoFlow({ orderId, existing }: { orderId: string; existing: Sc
         return;
       }
       setState({ step: "result", photo, result: data });
-      router.refresh();
+      if (refresh) router.refresh();
     } catch {
       if (ctrl.signal.reason === "cancelled") return;
       setState({
@@ -97,13 +139,23 @@ export function PhotoFlow({ orderId, existing }: { orderId: string; existing: Sc
       {state.step === "capture" && (
         <>
           <div>
-            <h1 className="font-heading text-xl font-extrabold">Snap your plate</h1>
-            <p className="text-sm text-muted-foreground">
-              Take a photo of what&apos;s left after eating. Our AI estimates the leftovers, which are then
-              cross-checked with the smart bin.
+            <h1 className="text-title">Snap your plate</h1>
+            <p className="mt-1 text-body text-muted-foreground">
+              Take a photo of what&apos;s left after eating. AI estimates the leftovers, then the smart bin
+              cross-checks them.
             </p>
           </div>
-          <CameraCapture onCapture={analyze} />
+          <CameraCapture onCapture={onCapture} />
+        </>
+      )}
+
+      {state.step === "pick" && canteens && (
+        <>
+          <PhotoFrame src={state.photo.previewUrl} />
+          <QuickMealPicker canteens={canteens} onPick={(stall, dish) => pickMeal(state.photo, stall, dish)} />
+          <Button variant="ghost" size="lg" onClick={() => setState({ step: "capture" })}>
+            <RotateCcw /> Retake photo
+          </Button>
         </>
       )}
 
@@ -112,11 +164,11 @@ export function PhotoFlow({ orderId, existing }: { orderId: string; existing: Sc
       {state.step === "error" && (
         <>
           <PhotoFrame src={state.photo.previewUrl} dim />
-          <div className="rounded-2xl bg-card p-4 ring-1 ring-foreground/8">
-            <p className="font-bold">
-              {state.error.code === "NOT_A_PLATE" ? "Hmm, we can't see a plate" : "Couldn't analyse your photo"}
+          <div className="surface p-4" role="alert">
+            <p className="text-subtitle">
+              {state.error.code === "NOT_A_PLATE" ? "Hmm, we can't see a plate" : "Couldn't read that photo"}
             </p>
-            <p className="mt-1 text-sm text-muted-foreground">{state.error.message}</p>
+            <p className="mt-1 text-body text-muted-foreground">{state.error.message}</p>
             <div className="mt-4 grid gap-2">
               {state.error.code !== "NOT_A_PLATE" && (
                 <Button size="xl" onClick={() => analyze(state.photo)}>
@@ -131,8 +183,13 @@ export function PhotoFlow({ orderId, existing }: { orderId: string; existing: Sc
                 <RotateCcw /> Retake photo
               </Button>
               {OFFLINE_CODES.has(state.error.code) && (
-                <Button variant="ghost" className="text-muted-foreground" onClick={() => setFallbackOpen(true)}>
-                  <WifiOff /> Network down? Use offline demo estimate
+                <Button
+                  variant="ghost"
+                  size="lg"
+                  className="h-auto min-h-11 py-2 whitespace-normal text-muted-foreground"
+                  onClick={() => setFallbackOpen(true)}
+                >
+                  <WifiOff /> Use offline demo estimate
                 </Button>
               )}
             </div>
@@ -142,18 +199,54 @@ export function PhotoFlow({ orderId, existing }: { orderId: string; existing: Sc
 
       {state.step === "result" && (
         <>
+          <section className="flex items-center gap-3" role="status">
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-[var(--shadow-raised)] pf-pop">
+              <Check className="size-6" strokeWidth={3} aria-hidden />
+            </span>
+            <div>
+              <h1 className="text-title">Plate scanned</h1>
+              <p className="text-caption text-muted-foreground">Here&apos;s what the AI sees on your plate.</p>
+            </div>
+          </section>
           {state.photo && <PhotoFrame src={state.photo.previewUrl} />}
           <ResultCard result={state.result} />
+          <div className="flex items-center gap-3 rounded-[var(--radius-card)] bg-secondary p-4 text-secondary-foreground">
+            <Nfc className="size-6 shrink-0" aria-hidden />
+            <p className="text-body">
+              <span className="font-semibold">Up next: tap the smart bin</span> to claim{" "}
+              <span className="font-numeric font-bold">+{POINTS_RULES.scanPoints}</span> points
+              {Math.round(state.result.percentRemaining) < POINTS_RULES.fitThresholdPercent && (
+                <>
+                  {" "}
+                  plus a <span className="font-numeric font-bold">+{POINTS_RULES.fitBonusPoints}</span> fit bonus
+                </>
+              )}
+              .
+            </p>
+          </div>
           <div className="mt-auto grid gap-2 pt-2">
             <Button size="xl" onClick={() => router.push(`/orders/${orderId}/bin`)}>
               Continue to smart bin <ArrowRight />
             </Button>
-            <Button variant="ghost" onClick={() => setState({ step: "capture" })}>
+            <Button variant="ghost" size="lg" onClick={() => setRetakeOpen(true)}>
               <RotateCcw /> Retake photo
             </Button>
           </div>
         </>
       )}
+
+      <ConfirmDialog
+        open={retakeOpen}
+        onOpenChange={setRetakeOpen}
+        title="Retake your plate photo?"
+        description="This scan will be replaced by the new photo's result."
+        confirmLabel="Retake"
+        cancelLabel="Keep this one"
+        onConfirm={() => {
+          setRetakeOpen(false);
+          setState({ step: "capture" });
+        }}
+      />
 
       <FallbackDialog open={fallbackOpen} onOpenChange={setFallbackOpen} onSubmit={submitFallback} />
     </div>
@@ -178,33 +271,38 @@ function Analyzing({ photo, onCancel }: { photo: CapturedPhoto; onCancel: () => 
     return () => clearInterval(t);
   }, []);
   const message =
-    seconds < 7
-      ? "Analysing your plate…"
-      : seconds < 20
-        ? "Still analysing, please wait…"
-        : "Taking longer than usual — the network may be slow.";
+    seconds < 20 ? "Analysing your plate…" : "Taking longer than usual — the network may be slow.";
+  const stage =
+    seconds < 4 ? "Uploading photo" : seconds < 9 ? "Spotting each food on the plate" : "Estimating what's left";
+  // Eases towards 95% over the typical 10–20 s; it's an estimate, not real progress.
+  const progress = Math.min(95, 100 * (1 - Math.exp(-seconds / 9)));
 
   return (
     <>
       <div className="relative overflow-hidden rounded-2xl">
         <PhotoFrame src={photo.previewUrl} />
         <div className="absolute inset-0 bg-gradient-to-b from-primary/0 via-primary/10 to-primary/0" />
-        <div className="absolute inset-x-0 h-1/3 animate-[pf-scan_1.8s_ease-in-out_infinite_alternate] bg-gradient-to-b from-transparent via-emerald-300/50 to-transparent motion-reduce:hidden" />
-        <style>{`@keyframes pf-scan { from { top: -33%; } to { top: 100%; } }`}</style>
+        <div className="pf-scanline absolute inset-x-0 h-1/3 bg-gradient-to-b from-transparent via-emerald-300/50 to-transparent" />
       </div>
-      <div className="flex flex-col items-center gap-2 py-2 text-center" role="status" aria-live="polite">
-        <span className="inline-flex items-center gap-2 font-semibold">
-          <Loader2 className="size-4 animate-spin text-primary" /> {message}
+      <div className="surface flex flex-col gap-3 p-4" role="status" aria-live="polite">
+        <span className="inline-flex items-center gap-2 text-subtitle">
+          <Loader2 className="size-5 animate-spin text-primary" aria-hidden /> {message}
         </span>
-        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <ScanLine className="size-3.5" /> Estimating what&apos;s left on the plate
+        <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
+          <div className="h-full rounded-full bg-primary transition-[width] duration-1000 ease-linear" style={{ width: `${progress}%` }} />
+        </div>
+        <span className="flex items-center justify-between gap-2 text-caption text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <ScanLine className="size-3.5" aria-hidden /> {stage}…
+          </span>
+          <span>Usually 10–20 s</span>
         </span>
-        {seconds >= 12 && (
-          <Button variant="ghost" size="sm" onClick={onCancel}>
-            Cancel and retake
-          </Button>
-        )}
       </div>
+      {seconds >= 12 && (
+        <Button variant="ghost" size="lg" onClick={onCancel}>
+          Cancel and retake
+        </Button>
+      )}
     </>
   );
 }
@@ -213,7 +311,7 @@ export function ResultCard({ result }: { result: ScanResult }) {
   const pct = Math.round(result.percentRemaining);
   const tone = pct < 10 ? "text-emerald-600" : pct < 30 ? "text-amber-600" : "text-orange-600";
   return (
-    <div className="rounded-2xl bg-card p-4 ring-1 ring-foreground/8">
+    <div className="surface p-4">
       <div className="flex items-center gap-4">
         <Ring value={pct} className={tone} />
         <div className="flex-1">
