@@ -2,7 +2,8 @@ import path from "node:path";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { PrismaClient } from "../generated/prisma/client";
 
-export const DB_FILE = path.join(process.cwd(), "prisma", "dev.db");
+// DATABASE_FILE points at a persistent volume when hosted; locally it's prisma/dev.db.
+export const DB_FILE = process.env.DATABASE_FILE ?? path.join(process.cwd(), "prisma", "dev.db");
 
 function createClient() {
   return new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: `file:${DB_FILE}` }) });

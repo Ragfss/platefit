@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getDish, type Portion } from "@/config/koufu";
 import { analyzePlate, VisionError } from "@/lib/claude";
 import { prisma } from "@/lib/db";
+import { allowVisionCall } from "@/lib/rate-limit";
 import { parseOptions, servedForOrder } from "@/lib/orders";
 
 export const maxDuration = 60;
@@ -32,6 +33,13 @@ export async function POST(req: Request, ctx: RouteContext<"/api/orders/[id]/ana
   if (order.match) return NextResponse.json({ error: "ALREADY_MATCHED", message: "This order is already complete." }, { status: 409 });
   const dish = getDish(order.stallSlug, order.dishSlug);
   if (!dish) return NextResponse.json({ error: "NOT_FOUND", message: "Dish no longer on the menu." }, { status: 404 });
+
+  if (!allowVisionCall(req)) {
+    return NextResponse.json(
+      { error: "RATE_LIMITED", message: "Too many photo checks right now. Please try again later." },
+      { status: 429 },
+    );
+  }
 
   const served = (await servedForOrder(order.stallSlug, order.dishSlug, order.portion as Portion, parseOptions(order.options), order.createdAt))!;
 
